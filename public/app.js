@@ -563,16 +563,52 @@ function updateItem(id, calories, protein) {
   render();
 }
 
+// קוד הגישה לשרת. נשמר בדפדפן כדי שיוקלד רק פעם אחת.
+const ACCESS_CODE_KEY = "accessCode";
+
+function sendEstimate(input) {
+  return fetch("/api/estimate", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Access-Code": localStorage.getItem(ACCESS_CODE_KEY) || "",
+    },
+    body: JSON.stringify(input),
+  });
+}
+
+// כמה פריטים יכולים להיכשל באותו רגע (למשל כשנכנסים לאתר עם כמה פריטים בהמתנה),
+// ולכן כולם מחכים לאותה שאלה במקום לפתוח חלון לכל אחד.
+let askingCode = null;
+function askAccessCode() {
+  if (!askingCode) {
+    askingCode = Promise.resolve().then(() => {
+      const code = prompt("מה קוד הגישה?");
+      askingCode = null;
+      if (!code || !code.trim()) return false;
+      localStorage.setItem(ACCESS_CODE_KEY, code.trim());
+      return true;
+    });
+  }
+  return askingCode;
+}
+
 // שולחת את התיאור (ואולי תמונה) לשרת שלנו (src/worker.js), שמעביר אותם ל-Gemini.
 // input הוא { text } או { text, image }.
 // async/await: הבקשה לוקחת זמן, ו-await "מחכה" לתשובה בלי לתקוע את הדף.
 async function estimateCalories(input) {
-  const response = await fetch("/api/estimate", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
+  let response = await sendEstimate(input);
+  // קוד חסר או שגוי: שואלים פעם אחת, שומרים, ומנסים שוב
+  if (response.status === 401) {
+    if (!(await askAccessCode())) {
+      throw new Error("צריך קוד גישה כדי לחשב עם AI");
+    }
+    response = await sendEstimate(input);
+  }
   const data = await response.json();
+  if (response.status === 401) {
+    localStorage.removeItem(ACCESS_CODE_KEY);
+  }
   if (!response.ok) {
     throw new Error(data.error || "משהו השתבש");
   }

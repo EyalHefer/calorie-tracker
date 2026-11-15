@@ -76,6 +76,16 @@ export default {
 };
 
 async function handleEstimate(request, env) {
+  // 0. קוד גישה: הכתובת ציבורית, ובלי זה כל אחד יכול להשתמש במפתח ה-API שלנו.
+  // הקוד שמור כסוד ב-Cloudflare (ACCESS_CODE). אם הוא לא הוגדר, חוסמים הכול
+  // במקום להשאיר את השירות פתוח בטעות.
+  if (!env.ACCESS_CODE) {
+    return jsonResponse({ error: "השרת לא הוגדר עדיין" }, 503);
+  }
+  if (request.headers.get("X-Access-Code") !== env.ACCESS_CODE) {
+    return jsonResponse({ error: "קוד גישה שגוי" }, 401);
+  }
+
   // 1. בדיקת הקלט: אף פעם לא סומכים על מה שמגיע מהדפדפן
   let body;
   try {

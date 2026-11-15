@@ -5,7 +5,7 @@ import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/worker.js";
 
-const ENV = { GEMINI_API_KEY: "test-key" };
+const ENV = { GEMINI_API_KEY: "test-key", ACCESS_CODE: "1234" };
 const ITEMS = [{ name: "צלחת פסטה", calories: 450, protein: 14 }];
 // base64 קצר ותקין. לשרת לא משנה שזו לא תמונה אמיתית, את זה בודק Gemini.
 const IMAGE = { mimeType: "image/jpeg", data: "aGVsbG8=" };
@@ -26,12 +26,13 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-function estimate(body) {
+function estimate(body, { code = "1234", env = ENV } = {}) {
   const request = new Request("https://example.com/api/estimate", {
     method: "POST",
+    headers: code === null ? {} : { "X-Access-Code": code },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
-  return worker.fetch(request, ENV);
+  return worker.fetch(request, env);
 }
 
 test("טקסט בלבד: עובד כמו קודם, בלי תמונה בבקשה", async () => {
@@ -69,5 +70,17 @@ test("בקשות לא תקינות נדחות (400) ולא מגיעות ל-Gemin
     const response = await estimate(body);
     assert.equal(response.status, 400, `expected 400 for ${JSON.stringify(body).slice(0, 60)}`);
   }
+  assert.equal(sentToGemini.length, 0);
+});
+
+test("בלי קוד גישה או עם קוד שגוי: 401, ולא מגיעים ל-Gemini", async () => {
+  assert.equal((await estimate({ text: "פסטה" }, { code: null })).status, 401);
+  assert.equal((await estimate({ text: "פסטה" }, { code: "0000" })).status, 401);
+  assert.equal(sentToGemini.length, 0);
+});
+
+test("אם ACCESS_CODE לא הוגדר בשרת, הכול חסום (ולא פתוח לכולם)", async () => {
+  const env = { GEMINI_API_KEY: "test-key" };
+  assert.equal((await estimate({ text: "פסטה" }, { code: "", env })).status, 503);
   assert.equal(sentToGemini.length, 0);
 });
