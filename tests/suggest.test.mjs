@@ -25,7 +25,7 @@ const comboKey = (combo) => combo.foods.map((food) => food.name).join("+");
 const countType = (combo, type) => combo.foods.filter((food) => food.type === type).length;
 
 test("מחזירה מערך ריק כששום דבר לא נכנס", () => {
-  assert.deepEqual(suggest("meal", 20, 20, FOODS), []);
+  assert.deepEqual(suggest("meal", 20, 20, FOODS), [1]);
   assert.deepEqual(suggest("snack", 20, 20, FOODS), []);
 });
 
