@@ -23,11 +23,10 @@
 // import עובד כי app.js נטען כ-module (ראה index.html). זה אותו קובץ שהבדיקות בודקות.
 import { suggest } from "./suggest.js";
 import { initPhoto } from "./photo.js";
+import { formatKey, keyToDate, todayKey, addDays, totalCalories, totalProtein, hasUnknownProtein, formatGrams } from "./days.js";
 
 const STORAGE_KEY = "calorie-tracker-days";
 
-// היום "מתחלף" ב-4 בבוקר ולא בחצות, כדי שמה שנאכל ב-1 בלילה ייספר ליום שעבר
-const DAY_START_HOUR = 4;
 const WEEK_LENGTH = 7;
 // כמה ימים אחורה אפשר לדפדף
 const HISTORY_DAYS = 30;
@@ -54,59 +53,8 @@ function saveDay(key, day) {
   saveAllDays(days);
 }
 
-// ---------- תאריכים ----------
-
-// ממיר תאריך למפתח בפורמט YYYY-MM-DD לפי השעון המקומי.
-// (toISOString משתמש בשעון UTC, ולכן אחרי חצות בישראל הוא היה מחזיר את אתמול)
-function formatKey(date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function keyToDate(key) {
-  const [year, month, day] = key.split("-").map(Number);
-  return new Date(year, month - 1, day);
-}
-
-// מזיזים את השעון 4 שעות אחורה ואז לוקחים את התאריך: ב-01:30 עדיין "אתמול"
-function todayKey() {
-  const shifted = new Date(Date.now() - DAY_START_HOUR * 60 * 60 * 1000);
-  return formatKey(shifted);
-}
-
-function addDays(key, amount) {
-  const date = keyToDate(key);
-  // setDate מטפל לבד במעבר בין חודשים ושנים (למשל 31 + 1 = 1 בחודש הבא)
-  date.setDate(date.getDate() + amount);
-  return formatKey(date);
-}
-
 // היום שמוצג כרגע במסך. מתחיל בהיום, ומשתנה כשמדפדפים.
 let selectedKey = todayKey();
-
-// ---------- חישובים ----------
-
-// reduce עובר על כל הפריטים ומסכם את הקלוריות (לפריט שעוד מחושב יש 0)
-function totalCalories(day) {
-  return day.items.reduce((sum, item) => sum + item.calories, 0);
-}
-
-// סכום החלבון של הפריטים שיש להם נתון. typeof בודק שהשדה קיים ושהוא מספר.
-function totalProtein(day) {
-  return day.items.reduce((sum, item) => sum + (typeof item.protein === "number" ? item.protein : 0), 0);
-}
-
-// פריט שהחישוב שלו הסתיים, אבל אין לו נתון חלבון (פריט ישן, או הזנה ידנית בלי חלבון)
-function hasUnknownProtein(item) {
-  return !item.status && typeof item.protein !== "number";
-}
-
-// עיגול לספרה אחת אחרי הנקודה, ובלי ".0" מיותר (12.0 → 12)
-function formatGrams(grams) {
-  return String(Math.round(grams * 10) / 10);
-}
 
 // היעד האחרון שהוגדר (לפי שם השדה: goal או proteinGoal), כדי למלא אותו מראש ולחסוך הקלדה
 function lastGoal(field) {
